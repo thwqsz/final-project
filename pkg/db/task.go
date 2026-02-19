@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"strconv"
 )
 
 type Task struct {
@@ -89,4 +90,85 @@ func Tasks(limit int) ([]*Task, error) {
 		return nil, err
 	}
 	return tasks, nil
+}
+
+func GetTask(id string) (*Task, error) {
+	var id_new int64
+	task := &Task{}
+	err := DB.QueryRow("SELECT id, date, title, comment, repeat FROM scheduler WHERE id = ?", id).Scan(&id_new, &task.Date, &task.Title, &task.Comment, &task.Repeat)
+	if err != nil {
+		return nil, err
+	}
+	task.ID = fmt.Sprint(id_new)
+	return task, nil
+}
+
+func UpdateTask(task *Task) error {
+	query := "UPDATE scheduler SET date = ?, title = ?, comment = ?, repeat = ? WHERE id = ?"
+	res, err := DB.Exec(query, task.Date, task.Title, task.Comment, task.Repeat, task.ID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("incorrect id for updating task")
+	}
+	return nil
+}
+
+func DeleteTask(id string) error {
+	var id_new int64
+	var err error
+	id_new, err = strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return err
+	}
+
+	query := "DELETE FROM scheduler WHERE id = ?"
+	res, err := DB.Exec(query, id_new)
+	if err != nil {
+		return err
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if n == 0 {
+		return fmt.Errorf("Задача не найдена")
+	}
+
+	return nil
+
+}
+
+func UpdateDate(id string, date string) error {
+	var id_new int64
+	var err error
+	id_new, err = strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return err
+	}
+
+	query := "UPDATE scheduler SET date = ? WHERE id = ?"
+	res, err := DB.Exec(query, date, id_new)
+	if err != nil {
+		return err
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if n == 0 {
+		return fmt.Errorf("Задача не найдена")
+	}
+
+	return nil
+
 }

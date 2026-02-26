@@ -17,6 +17,7 @@ type nextDate struct {
 }
 
 func TestNextDate(t *testing.T) {
+	FullNextDate := true
 	tbl := []nextDate{
 		{"20240126", "", ""},
 		{"20240126", "k 34", ""},

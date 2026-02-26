@@ -16,27 +16,27 @@ func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	err := json.NewDecoder(r.Body).Decode(&task)
 	if err != nil {
-		writeJSON(w, 400, errResponse{Error: err.Error()})
+		writeJSON(w, http.StatusBadRequest, errResponse{Error: err.Error()})
 		return
 	}
 	if task.Title == "" {
-		writeJSON(w, 400, errResponse{Error: "Не указан заголовок"})
+		writeJSON(w, http.StatusBadRequest, errResponse{Error: "Не указан заголовок"})
 		return
 	}
 	err = checkDate(&task)
 	if err != nil {
 
-		writeJSON(w, 400, errResponse{Error: err.Error()})
+		writeJSON(w, http.StatusBadRequest, errResponse{Error: err.Error()})
 		return
 	}
 	id, err = db.AddTask(&task)
 	if err != nil {
 
-		writeJSON(w, 400, errResponse{Error: err.Error()})
+		writeJSON(w, http.StatusBadRequest, errResponse{Error: err.Error()})
 		return
 	}
 
-	writeJSON(w, 200, idResponse{ID: fmt.Sprint(id)})
+	writeJSON(w, http.StatusOK, idResponse{ID: fmt.Sprint(id)})
 }
 
 type errResponse struct {
@@ -62,16 +62,16 @@ func checkDate(t *db.Task) error {
 	now := time.Now()
 	repeat := t.Repeat
 	if date == "" {
-		t.Date = now.Format("20060102")
+		t.Date = now.Format(DateMask)
 		return nil
 	} else {
-		tm, err := time.Parse("20060102", date)
+		tm, err := time.Parse(DateMask, date)
 		if err != nil {
 			return err
 		}
 		if afterNow(now, tm) {
 			if repeat == "" {
-				t.Date = now.Format("20060102")
+				t.Date = now.Format(DateMask)
 				return nil
 			} else {
 				neededTime, err := NextDate(now, date, repeat)
@@ -95,7 +95,7 @@ func checkDate(t *db.Task) error {
 func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	if id == "" {
-		writeJSON(w, 400, errResponse{
+		writeJSON(w, http.StatusBadRequest, errResponse{
 			Error: "Не указан идентификатор",
 		})
 		return
@@ -103,42 +103,42 @@ func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 	task, err := db.GetTask(id)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			writeJSON(w, 400, errResponse{Error: "Задача не найдена"})
+			writeJSON(w, http.StatusBadRequest, errResponse{Error: "Задача не найдена"})
 			return
 		}
-		writeJSON(w, 500, errResponse{
+		writeJSON(w, http.StatusInternalServerError, errResponse{
 			Error: err.Error(),
 		})
 		return
 	}
-	writeJSON(w, 200, task)
+	writeJSON(w, http.StatusOK, task)
 }
 
 func updateTaskHandler(w http.ResponseWriter, r *http.Request) {
 	task := db.Task{}
 	err := json.NewDecoder(r.Body).Decode(&task)
 	if err != nil {
-		writeJSON(w, 400, errResponse{
+		writeJSON(w, http.StatusBadRequest, errResponse{
 			Error: err.Error(),
 		})
 		return
 	}
 	if task.ID == "" {
-		writeJSON(w, 400, errResponse{
+		writeJSON(w, http.StatusBadRequest, errResponse{
 			Error: "Не указан идентификатор",
 		})
 		return
 	}
 
 	if task.Title == "" {
-		writeJSON(w, 400, errResponse{
+		writeJSON(w, http.StatusBadRequest, errResponse{
 			Error: "Не указан заголовок",
 		})
 		return
 	}
 
 	if err := checkDate(&task); err != nil {
-		writeJSON(w, 400, errResponse{
+		writeJSON(w, http.StatusBadRequest, errResponse{
 			Error: err.Error(),
 		})
 		return
@@ -146,34 +146,34 @@ func updateTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	err = db.UpdateTask(&task)
 	if err != nil {
-		writeJSON(w, 400, errResponse{
+		writeJSON(w, http.StatusBadRequest, errResponse{
 			Error: err.Error(),
 		})
 		return
 	}
-	writeJSON(w, 200, struct{}{})
+	writeJSON(w, http.StatusOK, struct{}{})
 }
 
 func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	if id == "" {
-		writeJSON(w, 400, errResponse{
+		writeJSON(w, http.StatusBadRequest, errResponse{
 			Error: "Не указан идентификатор",
 		})
 		return
 	}
 	if err := db.DeleteTask(id); err != nil {
-		writeJSON(w, 400, errResponse{
+		writeJSON(w, http.StatusBadRequest, errResponse{
 			Error: err.Error(),
 		})
 		return
 	}
-	writeJSON(w, 200, struct{}{})
+	writeJSON(w, http.StatusOK, struct{}{})
 }
 
 func doneTaskHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		writeJSON(w, 405, errResponse{Error: "Метод не разрешен"})
+		writeJSON(w, http.StatusMethodNotAllowed, errResponse{Error: "Метод не разрешен"})
 		return
 	}
 
@@ -182,7 +182,7 @@ func doneTaskHandler(w http.ResponseWriter, r *http.Request) {
 	task := &db.Task{}
 	id := r.URL.Query().Get("id")
 	if id == "" {
-		writeJSON(w, 400, errResponse{
+		writeJSON(w, http.StatusBadRequest, errResponse{
 			Error: "Не указан идентификатор",
 		})
 		return
@@ -190,39 +190,39 @@ func doneTaskHandler(w http.ResponseWriter, r *http.Request) {
 	task, err = db.GetTask(id)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			writeJSON(w, 400, errResponse{Error: "Задача не найдена"})
+			writeJSON(w, http.StatusBadRequest, errResponse{Error: "Задача не найдена"})
 			return
 		}
-		writeJSON(w, 500, errResponse{
+		writeJSON(w, http.StatusInternalServerError, errResponse{
 			Error: err.Error(),
 		})
 		return
 	}
 	if task.Repeat == "" {
 		if err := db.DeleteTask(id); err != nil {
-			writeJSON(w, 400, errResponse{
+			writeJSON(w, http.StatusBadRequest, errResponse{
 				Error: err.Error(),
 			})
 			return
 		}
-		writeJSON(w, 200, struct{}{})
+		writeJSON(w, http.StatusOK, struct{}{})
 		return
 	}
 
 	newDate, err := NextDate(now, task.Date, task.Repeat)
 	if err != nil {
-		writeJSON(w, 400, errResponse{
+		writeJSON(w, http.StatusBadRequest, errResponse{
 			Error: err.Error(),
 		})
 		return
 	}
 	if err := db.UpdateDate(id, newDate); err != nil {
-		writeJSON(w, 400, errResponse{
+		writeJSON(w, http.StatusBadRequest, errResponse{
 			Error: err.Error(),
 		})
 		return
 	}
-	writeJSON(w, 200, struct{}{})
+	writeJSON(w, http.StatusOK, struct{}{})
 }
 
 func taskHandler(w http.ResponseWriter, r *http.Request) {
@@ -236,6 +236,6 @@ func taskHandler(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		deleteTaskHandler(w, r)
 	default:
-		writeJSON(w, 405, errResponse{Error: "Метод не разрешен"})
+		writeJSON(w, http.StatusMethodNotAllowed, errResponse{Error: "Метод не разрешен"})
 	}
 }

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -9,37 +10,41 @@ import (
 	"time"
 )
 
-func NextDate(now time.Time, dstart string, repeat string) (string, error) {
-	dstartsTime, err := time.Parse("20060102", dstart)
-	// nowString := now.Format("20060102")
+const DateMask = "20060102"
+
+func nextD(now, dstartsTime time.Time, arrRepeat []string) (string, error) {
+	if len(arrRepeat) != 2 {
+		return "", errors.New("wrong parameter")
+	}
+	days, err := strconv.Atoi(arrRepeat[1])
 	if err != nil {
 		return "", err
 	}
-
-	arrRepeat := strings.Fields(repeat)
-	if len(arrRepeat) == 0 {
-		return "", fmt.Errorf("wrong format")
+	if days > 400 || days < 1 {
+		return "", errors.New("wrong parameter")
 	}
-	if arrRepeat[0] == "d" && len(arrRepeat) == 2 {
-		days, err := strconv.Atoi(arrRepeat[1])
-		if err != nil {
-			return "", err
+	for {
+		dstartsTime = dstartsTime.AddDate(0, 0, days)
+		if afterNow(dstartsTime, now) {
+			break
 		}
-		if days > 400 || days < 1 {
-			return "", fmt.Errorf("wrong parameter")
-		}
-		for {
-			dstartsTime = dstartsTime.AddDate(0, 0, days)
-			if afterNow(dstartsTime, now) {
-				break
-			}
-		}
-	} else if arrRepeat[0] == "y" && len(arrRepeat) == 1 {
+	}
+	return dstartsTime.Format(DateMask), nil
+}
+
+func nextY(now, dstartsTime time.Time, arrRepeat []string) (string, error) {
+	if len(arrRepeat) == 1 {
 		dstartsTime = dstartsTime.AddDate(1, 0, 0)
 		for !afterNow(dstartsTime, now) {
 			dstartsTime = dstartsTime.AddDate(1, 0, 0)
 		}
-	} else if arrRepeat[0] == "w" && len(arrRepeat) == 2 {
+		return dstartsTime.Format(DateMask), nil
+	}
+	return "", errors.New("wrong parameter")
+}
+
+func nextW(now, dstartsTime time.Time, arrRepeat []string) (string, error) {
+	if len(arrRepeat) == 2 {
 		needDay := strings.Split(arrRepeat[1], ",")
 		var allowed [8]bool
 		for _, x := range needDay {
@@ -48,7 +53,7 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 				return "", err
 			}
 			if day > 7 || day < 1 {
-				return "", fmt.Errorf("wrong parameter")
+				return "", errors.New("wrong parameter")
 			}
 			allowed[day] = true
 		}
@@ -68,17 +73,22 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 			dstartsTime = dstartsTime.AddDate(0, 0, 1)
 		}
 		if found == false {
-			return "", fmt.Errorf("error")
+			return "", errors.New("error")
 		}
+		return dstartsTime.Format(DateMask), nil
+	}
+	return "", errors.New("wrong parameter")
+}
 
-	} else if arrRepeat[0] == "m" && (len(arrRepeat) == 2 || len(arrRepeat) == 3) {
+func nextM(now, dstartsTime time.Time, arrRepeat []string) (string, error) {
+	if len(arrRepeat) == 2 || len(arrRepeat) == 3 {
 		if len(arrRepeat) == 2 {
 			needDay := strings.Split(arrRepeat[1], ",")
 			var allowed []int
 			for _, x := range needDay {
 				day, err := strconv.Atoi(strings.TrimSpace(x))
 				if day == 0 || day > 31 || day <= -3 {
-					return "", fmt.Errorf("wrong parameter")
+					return "", errors.New("wrong parameter")
 				}
 				if err != nil {
 					return "", err
@@ -100,8 +110,9 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 				dstartsTime = dstartsTime.AddDate(0, 0, 1)
 			}
 			if found == false {
-				return "", fmt.Errorf("error")
+				return "", errors.New("error")
 			}
+			return dstartsTime.Format(DateMask), nil
 		} else {
 			for !afterNow(dstartsTime, now) {
 				dstartsTime = dstartsTime.AddDate(0, 0, 1)
@@ -111,7 +122,7 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 			for _, x := range needDay {
 				day, err := strconv.Atoi(strings.TrimSpace(x))
 				if day == 0 || day > 31 || day <= -3 {
-					return "", fmt.Errorf("wrong parameter")
+					return "", errors.New("wrong parameter")
 				}
 				if err != nil {
 					return "", err
@@ -124,7 +135,7 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 			for _, x := range needMonth {
 				month, err := strconv.Atoi(strings.TrimSpace(x))
 				if month > 12 || month < 1 {
-					return "", fmt.Errorf("wrong parameter")
+					return "", errors.New("wrong parameter")
 				}
 				if err != nil {
 					return "", err
@@ -143,15 +154,40 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 				dstartsTime = dstartsTime.AddDate(0, 0, 1)
 			}
 			if flag == false {
-				return "", fmt.Errorf("error")
+				return "", errors.New("error")
 			}
-
+			return dstartsTime.Format(DateMask), nil
 		}
-	} else {
-		return "", fmt.Errorf("wrong parameter")
 	}
-	return dstartsTime.Format("20060102"), nil
+	return "", errors.New("wrong parameter")
+}
 
+func NextDate(now time.Time, dstart string, repeat string) (string, error) {
+	dstartsTime, err := time.Parse(DateMask, dstart)
+	if err != nil {
+		return "", err
+	}
+	var ans string
+	arrRepeat := strings.Fields(repeat)
+	if len(arrRepeat) == 0 {
+		return "", errors.New("wrong format")
+	}
+	switch arrRepeat[0] {
+	case "d":
+		ans, err = nextD(now, dstartsTime, arrRepeat)
+	case "y":
+		ans, err = nextY(now, dstartsTime, arrRepeat)
+	case "w":
+		ans, err = nextW(now, dstartsTime, arrRepeat)
+	case "m":
+		ans, err = nextM(now, dstartsTime, arrRepeat)
+	default:
+		return "", errors.New("wrong parameter")
+	}
+	if err != nil {
+		return "", err
+	}
+	return ans, nil
 }
 
 func fullDays(dataDays []int, nowMonth time.Time) []int {
@@ -187,11 +223,17 @@ func afterNow(data, now time.Time) bool {
 }
 
 func nextDayHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
 	date := r.FormValue("date")
 	repeat := r.FormValue("repeat")
 	if repeat == "" || date == "" {
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprint(w, "wrong parameter")
+		if _, err := fmt.Fprint(w, "wrong parameter"); err != nil {
+			fmt.Println(err.Error())
+		}
 		return
 	}
 	nowStr := r.FormValue("now")
@@ -201,10 +243,12 @@ func nextDayHandler(w http.ResponseWriter, r *http.Request) {
 		t := time.Now()
 		now = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 	} else {
-		now, err = time.Parse("20060102", nowStr)
+		now, err = time.Parse(DateMask, nowStr)
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
-			fmt.Fprint(w, "wrong parameter")
+			if _, err := fmt.Fprint(w, "wrong parameter"); err != nil {
+				fmt.Println(err.Error())
+			}
 			return
 		}
 	}
@@ -212,9 +256,12 @@ func nextDayHandler(w http.ResponseWriter, r *http.Request) {
 	ans, err = NextDate(now, date, repeat)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprint(w, err.Error())
+		if _, err := fmt.Fprint(w, err.Error()); err != nil {
+			fmt.Println(err.Error())
+		}
 		return
 	}
-	fmt.Fprint(w, ans)
-
+	if _, err := fmt.Fprint(w, ans); err != nil {
+		fmt.Println(err.Error())
+	}
 }

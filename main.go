@@ -27,9 +27,11 @@ func main() {
 		fmt.Println(err)
 		return
 	}
+	defer db.Close()
 	webDir := "./web"
 	http.Handle("/", http.FileServer(http.Dir(webDir)))
-	api.Init()
+	pass := os.Getenv("TODO_PASSWORD")
+	api.Init(pass)
 
 	if err := http.ListenAndServe(serverAddr(), nil); err != nil {
 		fmt.Printf("Start server error: %v", err)

@@ -30,6 +30,13 @@ func dbAddr() string {
 	return defaultAdr
 }
 
+func Close() error {
+	if DB == nil {
+		return nil
+	}
+	return DB.Close()
+}
+
 func Initdb() error {
 	var err error
 	var install bool

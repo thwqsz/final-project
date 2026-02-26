@@ -16,6 +16,4 @@ ENV TODO_PASSWORD=12345
 
 VOLUME ["/data"]
 
-EXPOSE 7540
-
 CMD ["/app/todo"]
